@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+
+{% block title %}Home - DSA Web App{% endblock %}
+
+{% block content %}
+<!-- Quote Section -->
+{% if quote %}
+<div class="quote-section">
+    <div class="container">
+        <h1 class="display-4 mb-3">
+            <i class="fas fa-quote-left"></i>
+            {{ quote.quote_text }}
+            <i class="fas fa-quote-right"></i>
+        </h1>
+        <p class="lead">— {{ quote.author }}</p>
+        <small class="text-white-50">
+            <i class="fas fa-calendar"></i>
+            Daily Quote • {{ target_period.start.strftime('%B %d, %Y') if target_period and target_period.start else
+            'Today' }}
+        </small>
+    </div>
+</div>
+{% endif %}
+
+<!-- Schedule Navigation -->
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <h4 class="mb-0">
+                    <i class="fas fa-calendar-alt"></i>
+                    Schedule: {{ target_period.start.strftime('%B %d') if target_period and target_period.start else
+                    'N/A' }} - {{ target_period.end.strftime('%B %d, %Y') if target_period and target_period.end else
+                    'N/A' }}
+                    {% if target_period and target_period.start and current_schedule_date %}
+                    {% if target_period.start == current_schedule_date %}
+                    <span class="badge bg-primary ms-2">Current Period</span>
+                    {% elif target_period.start < current_schedule_date %} <span class="badge bg-secondary ms-2">
+                        Previous Period</span>
+                        {% elif target_period.start > current_schedule_date %}
+                        <span class="badge bg-info ms-2">Future Period</span>
+                        {% endif %}
+                        {% endif %}
+                </h4>
+            </div>
+            <div class="col-md-6 text-end">
+                {% if nav_previous_date %}
+                <a href="?date={{ nav_previous_date.strftime('%Y-%m-%d') }}" class="btn btn-outline-primary me-2">
+                    <i class="fas fa-chevron-left"></i> Previous
+                </a>
+                {% else %}
+                <button class="btn btn-outline-secondary me-2" disabled>
+                    <i class="fas fa-chevron-left"></i> Previous
+                </button>
+                {% endif %}
+
+                <a href="?period=current" class="btn btn-primary me-2">
+                    <i class="fas fa-calendar"></i> Current
+                </a>
+
+                {% if nav_next_date %}
+                <a href="?date={{ nav_next_date.strftime('%Y-%m-%d') }}" class="btn btn-outline-primary">
+                    Next <i class="fas fa-chevron-right"></i>
+                </a>
+                {% else %}
+                <button class="btn btn-outline-secondary" disabled>
+                    Next <i class="fas fa-chevron-right"></i>
+                </button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Schedule Table -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="fas fa-table"></i> Schedule for {{ target_period.start.strftime('%B %d') if target_period and
+            target_period.start else 'N/A' }} - {{ target_period.end.strftime('%B %d, %Y') if target_period and
+            target_period.end else 'N/A' }}
+        </h5>
+    </div>
+    <div class="card-body">
+        {% if target_schedules %}
+        <div class="row">
+            {% for schedule in target_schedules %}
+            {% set user = users|selectattr("username", "equalto", schedule.user_id)|first %}
+            {% set topic = topics|selectattr("topic_id", "equalto", schedule.topic_id)|first %}
+            <div class="col-md-4 col-lg-3">
+                <div class="schedule-box {{ 'completed' if schedule.completed == 'true' else 'incomplete' }} {{ 'disabled' if target_period and target_period.start and current_schedule_date and target_period.start > current_schedule_date and not session.is_admin else '' }}"
+                    data-schedule-id="{{ schedule.schedule_id }}" data-ps-link="{{ schedule.ps_link }}"
+                    data-user="{{ schedule.user_id }}" onclick="handleScheduleClick(this)">
+                    <div class="text-center">
+                        <h6 class="mb-2">{{ user.name if user else schedule.user_id }}</h6>
+                        <p class="mb-1"><strong>Topic:</strong> {{ topic.topic_name if topic else 'N/A' }}</p>
+                        <p class="mb-1"><strong>Date:</strong> {{ schedule.date }}</p>
+                        <div class="mt-2">
+                            {% if target_period and target_period.start and current_schedule_date and
+                            target_period.start > current_schedule_date and not session.is_admin %}
+                            <i class="fas fa-lock"></i> Locked
+                            {% else %}
+                            <i
+                                class="fas fa-{{ 'check-circle' if schedule.completed == 'true' else 'times-circle' }}"></i>
+                            {{ 'Completed' if schedule.completed == 'true' else 'Incomplete' }}
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center text-muted">
+            <i class="fas fa-calendar-times fa-3x mb-3"></i>
+            <p>No schedules found for this period.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- My Responsibilities -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="fas fa-tasks"></i> My Responsibilities
+        </h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Topic Name</th>
+                        <th>Date</th>
+                        <th>PS Link</th>
+                        <th>Status</th>
+                        <th>Period</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for schedule in user_schedules %}
+                    {% set topic = topics|selectattr("topic_id", "equalto", schedule.topic_id)|first %}
+                    {% set schedule_date = schedule.date|string %}
+                    {% set schedule_date_obj = schedule_date|string %}
+                    {% set is_current_period = target_period and target_period.start and current_schedule_date and schedule_date_obj == current_schedule_date.strftime('%Y-%m-%d') %}
+                    {% set is_future_period = target_period and target_period.start and current_schedule_date and schedule_date_obj > current_schedule_date.strftime('%Y-%m-%d') %}
+                    {% set is_past_period = target_period and target_period.start and current_schedule_date and schedule_date_obj < current_schedule_date.strftime('%Y-%m-%d') %}
+                    <tr>
+                        <td>{{ topic.topic_name if topic else 'Unknown Topic' }}</td>
+                        <td>{{ schedule.date }}</td>
+                        <td>
+                            {% if is_future_period and not session.is_admin %}
+                            <span class="text-muted">Not yet accessible</span>
+                            {% else %}
+                            <a href="{{ schedule.ps_link }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                                <i class="fas fa-external-link-alt"></i> Open PS
+                            </a>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if is_future_period and not session.is_admin %}
+                            <span class="badge bg-warning">Pending</span>
+                            {% else %}
+                            <span class="badge bg-{{ 'success' if schedule.completed == 'true' else 'danger' }}">
+                                <i class="fas fa-{{ 'check' if schedule.completed == 'true' else 'times' }}"></i>
+                                {{ 'Completed' if schedule.completed == 'true' else 'Incomplete' }}
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if is_current_period %}
+                            <span class="badge bg-primary">Current</span>
+                            {% elif is_past_period %}
+                            <span class="badge bg-secondary">Previous</span>
+                            {% elif is_future_period %}
+                            <span class="badge bg-info">Future</span>
+                            {% else %}
+                            <span class="badge bg-secondary">Unknown</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if not user_schedules %}
+        <div class="text-center text-muted mt-3">
+            <i class="fas fa-info-circle"></i>
+            <p>No responsibilities assigned to your account.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const currentUser = {{ current_user| tojson | safe }};
+    const isAdmin = {{ 'true' if session.is_admin else 'false' }};
+    const isFuturePeriod = {{ 'true' if target_period and target_period.start and current_schedule_date and target_period.start > current_schedule_date else 'false' }};
+    const isCurrentPeriod = {{ 'true' if target_period and target_period.start and current_schedule_date and target_period.start == current_schedule_date else 'false' }};
+
+    function handleScheduleClick(element) {
+        const scheduleId = element.dataset.scheduleId;
+        const psLink = element.dataset.psLink;
+        const user = element.dataset.user;
+
+        // Check if user can access this schedule
+        if (user === currentUser || isAdmin) {
+            // For admins, toggle completion status (for all periods)
+            if (isAdmin) {
+                const isCompleted = element.classList.contains('completed');
+                const newStatus = !isCompleted;
+
+                fetch('/admin/toggle_completion', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: `schedule_id=${scheduleId}&completed=${newStatus}`
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            if (newStatus) {
+                                element.classList.remove('incomplete');
+                                element.classList.add('completed');
+                                element.querySelector('.fa-times-circle').className = 'fas fa-check-circle';
+                                element.querySelector('div:last-child').innerHTML = '<i class="fas fa-check-circle"></i> Completed';
+                            } else {
+                                element.classList.remove('completed');
+                                element.classList.add('incomplete');
+                                element.querySelector('.fa-check-circle').className = 'fas fa-times-circle';
+                                element.querySelector('div:last-child').innerHTML = '<i class="fas fa-times-circle"></i> Incomplete';
+                            }
+                        }
+                    });
+            } else if (!isFuturePeriod) {
+                // For normal users, open the PS link (except for future periods)
+                window.open(psLink, '_blank');
+            }
+        } else {
+            if (isCurrentPeriod) {
+                alert('You can only access your own PS in the current schedule.');
+            } else if (!isFuturePeriod) {
+                alert('You can only access your own PS in previous schedules.');
+            }
+        }
+    }
+</script>
+{% endblock %}
